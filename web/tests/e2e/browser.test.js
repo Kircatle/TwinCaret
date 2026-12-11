@@ -60,7 +60,8 @@ test('three browsers share a document, cursors, selections and concurrent offlin
   await app.startApp()
   await create.click()
   await owner.editor.waitFor()
-  await owner.type('one\n  two\nthree')
+  await owner.page.evaluate(() => navigator.clipboard.writeText('one\n  two\nthree'))
+  await owner.editor.press('ControlOrMeta+v')
   await until(async () => (await owner.page.locator('.cm-lineNumbers .cm-gutterElement').allTextContents()).includes('3'))
   await owner.editor.press('ControlOrMeta+a')
   await owner.editor.press('ControlOrMeta+c')
@@ -82,6 +83,10 @@ test('three browsers share a document, cursors, selections and concurrent offlin
   await b.type('before\n')
   await until(async () => (await b.text()) === 'before\nword' &&
     (await b.page.locator('.cm-ySelection').allTextContents()).join('') === 'word', 'selection follows the word')
+    .catch(async error => {
+      t.diagnostic(JSON.stringify({ text: await b.text(), selections: await b.page.locator('.cm-ySelection').allTextContents() }))
+      throw error
+    })
   await a.editor.press('ArrowRight')
   await until(async () => (await b.page.locator('.cm-ySelectionCaret').count()) > 0 &&
     (await b.page.locator('.cm-ySelection').count()) === 0, 'selection collapsed to remote cursor')

@@ -16,7 +16,9 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y redis-server
       - run: cargo test --workspace && cargo build -p twincaret
       - run: npm --prefix web install --no-audit --no-fund && npm --prefix web run build
-      - run: npm --prefix web test
+      - run: |
+          npm --prefix web test
+          for attempt in 1 2 3; do (cd web && node --test --test-name-pattern='three browsers' tests/e2e/browser.test.js); done
         timeout-minutes: 4
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
