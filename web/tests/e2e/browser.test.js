@@ -1,27 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { chromium } from 'playwright'
-import { service, until as waitCondition } from '../support/service.js'
+import { service, until } from '../support/service.js'
 import { frontend } from '../support/frontend.js'
 import { UPDATE } from '../../src/features/collaboration/wire.js'
-
-const pages = []
-async function until(fn, label) {
-  try { await waitCondition(fn, label) }
-  catch (error) {
-    for (const page of pages.filter(p => !p.isClosed())) {
-      console.log('Peer snapshot', label, JSON.stringify(await page.evaluate(() => ({
-        sel: window.__view?.state.selection.toJSON(), native: window.getSelection()?.toString(),
-        text:window.__view?.state.doc.toString(), localID:window.__replica?.doc.clientID,
-        states: [...(window.__replica?.awareness.getStates() ?? [])],
-        updates: window.__updates?.slice(-25), caret:document.querySelectorAll('.cm-ySelectionCaret').length,
-        selections: Array.from(document.querySelectorAll('.cm-ySelection'), e=>e.textContent),
-        status:document.querySelector('[role=status]')?.textContent
-      }))))
-    }
-    throw error
-  }
-}
 
 async function browserFor(t) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
@@ -32,9 +14,6 @@ async function browserFor(t) {
 async function participant(browser) {
   const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })
   const page = await context.newPage()
-  pages.push(page)
-  page.on('console', msg => { if (['warning','error'].includes(msg.type())) console.log('Browser:', msg.text()) })
-  page.on('pageerror', error => console.log('Page error', String(error)))
   let offline = false
   let link
   let buffered = null
@@ -104,21 +83,12 @@ test('three browsers share a document, cursors, selections and concurrent offlin
   await b.type('before\n')
   await until(async () => (await b.text()) === 'before\nword' &&
     (await b.page.locator('.cm-ySelection').allTextContents()).join('') === 'word', 'selection follows the word')
-    .catch(async error => {
-      for (const peer of [a, b]) {
-        t.diagnostic(JSON.stringify(await peer.editor.evaluate(el => ({
-          states: [...window.__replica.awareness.getStates()], localID:window.__replica.doc.clientID, sel:window.__view.state.selection.toJSON(), awarenessLog:window.__marks.slice(-12), html: el.innerHTML, selected: window.getSelection()?.toString(),
-          status: document.querySelector('[role=status]')?.textContent, focused: document.activeElement === el,
-        }))))
-      }
-      throw error
-    })
   await a.editor.press('ArrowRight')
   await until(async () => (await b.page.locator('.cm-ySelectionCaret').count()) > 0 &&
     (await b.page.locator('.cm-ySelection').count()) === 0, 'selection collapsed to remote cursor')
   await b.editor.press('ControlOrMeta+a')
   await b.type('word')
-  await until(async () => (await a.text()) === 'word', 'editor reset')
+  await until(async () => (await a.text()) === 'word' && (await b.text()) === 'word', 'replacement excludes cursor labels')
   // Both editors start from the same position; hold outbound edits until both have typed.
   for (const user of [a, b]) {
     await user.editor.press('ControlOrMeta+a')
