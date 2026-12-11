@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { Connection } from '../collaboration/connection.js'
 import { Replica } from '../collaboration/replica.js'
+import { createSession } from './api.js'
 
 export function useSession() {
+  const session = useRef(null)
   const [status, setStatus] = useState('connecting')
   const [replicaForEditor, setReplicaForEditor] = useState(null)
   const [people, setPeople] = useState(1)
@@ -16,6 +18,7 @@ export function useSession() {
       setStatus(next)
       if (next === 'online') setReplicaForEditor(replica)
     })
+    session.current = { replica, connection }
     const reconnect = () => connection.connect(location.pathname)
     const pause = () => connection.stop()
     reconnect()
@@ -31,5 +34,12 @@ export function useSession() {
     }
   }, [])
 
-  return { status, people, replica: replicaForEditor }
+  async function fork() {
+    const { replica, connection } = session.current
+    const path = await createSession(replica.difference())
+    history.replaceState(null, '', path)
+    connection.connect(path)
+  }
+
+  return { status, people, replica: replicaForEditor, fork }
 }
