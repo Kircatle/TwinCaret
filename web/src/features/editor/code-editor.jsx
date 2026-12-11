@@ -27,6 +27,10 @@ export function CodeEditor({ replica }) {
   const host = useRef(null)
   useEffect(() => {
     const view = mountEditor(host.current, replica.doc, replica.awareness)
+    window.__view = view
+    window.__replica = replica
+    window.__marks = []
+    replica.awareness.on('change', () => window.__marks.push([...replica.awareness.getStates()].map(([id,st]) => [id,st.cursor])))
     view.focus()
     return () => view.destroy()
   }, [replica])

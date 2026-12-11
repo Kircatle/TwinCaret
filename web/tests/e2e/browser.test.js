@@ -14,6 +14,8 @@ async function browserFor(t) {
 async function participant(browser) {
   const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })
   const page = await context.newPage()
+  page.on('console', msg => { if (['warning','error'].includes(msg.type())) console.log('Browser:', msg.text()) })
+  page.on('pageerror', error => console.log('Page error', String(error)))
   let offline = false
   let link
   let buffered = null
@@ -84,7 +86,12 @@ test('three browsers share a document, cursors, selections and concurrent offlin
   await until(async () => (await b.text()) === 'before\nword' &&
     (await b.page.locator('.cm-ySelection').allTextContents()).join('') === 'word', 'selection follows the word')
     .catch(async error => {
-      t.diagnostic(JSON.stringify({ text: await b.text(), selections: await b.page.locator('.cm-ySelection').allTextContents() }))
+      for (const peer of [a, b]) {
+        t.diagnostic(JSON.stringify(await peer.editor.evaluate(el => ({
+          states: [...window.__replica.awareness.getStates()], localID:window.__replica.doc.clientID, sel:window.__view.state.selection.toJSON(), awarenessLog:window.__marks.slice(-12), html: el.innerHTML, selected: window.getSelection()?.toString(),
+          status: document.querySelector('[role=status]')?.textContent, focused: document.activeElement === el,
+        }))))
+      }
       throw error
     })
   await a.editor.press('ArrowRight')
