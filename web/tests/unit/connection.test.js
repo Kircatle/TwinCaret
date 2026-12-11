@@ -56,3 +56,18 @@ test('offline edits enter the handshake and typing during sync is sent immediate
   next.deliver(wire.READY)
   assert.equal(states.at(-1), 'online')
 })
+
+test('expiry stops retries, the next session gets the same editable replica', async t => {
+  const { replica, states, connection, socket } = setup(t)
+  socket.close(4404)
+  replica.edit(23)
+  await sleep(300)
+  assert.equal(states.at(-1), 'expired')
+  assert.equal(Socket.sockets.length, 1)
+  connection.connect('/s/two')
+  const next = Socket.sockets.at(-1)
+  next.open()
+  next.deliver(wire.VECTOR, [0])
+  assert.equal(next.url.pathname, '/api/sessions/two/ws')
+  assert.deepEqual(next.sent.at(-1), [wire.SYNC_REPLY, 23])
+})

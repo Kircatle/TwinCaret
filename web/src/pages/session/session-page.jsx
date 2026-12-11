@@ -35,7 +35,7 @@ export function SessionPage() {
     <main class="room">
       <div class="toolbar"><h1>Код сессии</h1><div class={'status ' + status} role="status"><i/>{statusLabels[status]}</div></div>
       {replica && (status === 'offline' || status === 'connecting') && <p class="notice">Можно продолжать писать. Пока связь восстанавливается, новые правки хранятся в этой вкладке.</p>}
-      {status === 'expired' && <a href="/">Создать сессию</a>}
+      {status === 'expired' && !replica && <a href="/">Создать сессию</a>}
       {replica && <CodeEditor replica={replica} />}
       {!replica && status !== 'expired' && <p class="notice">Ожидаем документ…</p>}
     </main>

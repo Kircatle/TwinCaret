@@ -14,7 +14,6 @@ export function useSession() {
     awareness.on('change', refreshPeople)
     const connection = new Connection(replica, next => {
       setStatus(next)
-      if (next === 'expired') setReplicaForEditor(null)
       if (next === 'online') setReplicaForEditor(replica)
     })
     const reconnect = () => connection.connect(location.pathname)
