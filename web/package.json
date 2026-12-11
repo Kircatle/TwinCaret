@@ -12,6 +12,7 @@
     "test:e2e": "node --test tests/e2e/*.test.js"
   },
   "dependencies": {
+    "@codemirror/commands": "6.8.1",
     "@codemirror/state": "6.5.2",
     "@codemirror/view": "6.38.1",
     "preact": "10.27.2",

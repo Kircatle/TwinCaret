@@ -1,5 +1,6 @@
 import { h } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
+import { defaultKeymap } from '@codemirror/commands'
 import { EditorState } from '@codemirror/state'
 import { EditorView, drawSelection, keymap, lineNumbers } from '@codemirror/view'
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next'
@@ -15,7 +16,7 @@ function mountEditor(parent, doc, awareness) {
         lineNumbers(),
         EditorView.updateListener.of(update => { if (update.docChanged || update.selectionSet) (window.__updates ??= []).push({changes:update.changes.toJSON(),selection:update.state.selection.toJSON(), user:update.transactions.map(t=>t.isUserEvent('select')?'select':t.isUserEvent('input')?'input':'other')}) }),
         drawSelection(),
-        keymap.of(yUndoManagerKeymap),
+        keymap.of([...yUndoManagerKeymap, ...defaultKeymap]),
         EditorView.contentAttributes.of({ 'aria-label': 'Код сессии', spellcheck: 'false', autocapitalize: 'off' }),
         EditorView.theme({}, { dark: true }),
         yCollab(text, awareness),
