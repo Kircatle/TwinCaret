@@ -1,5 +1,6 @@
 import { h } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
+import { CodeEditor } from '../../features/editor/code-editor.jsx'
 import { Brand } from '../../ui/brand.jsx'
 import { useSession } from '../../features/sessions/use-session.js'
 import './session.css'
@@ -7,7 +8,7 @@ import './session.css'
 const statusLabels = { connecting: 'Подключение…', online: 'На связи', offline: 'Нет связи', expired: 'Сессия завершена' }
 
 export function SessionPage() {
-  const { status } = useSession()
+  const { status, replica } = useSession()
   const [copied, setCopied] = useState(false)
   const [manualLink, setManualLink] = useState(false)
 
@@ -28,13 +29,14 @@ export function SessionPage() {
 
   return <div class="workspace">
     <header class="top"><Brand />
-      {status === 'online' && <button onClick={share}>{copied ? 'Ссылка скопирована' : 'Поделиться'} <span aria-hidden="true">↗</span></button>}
+      {replica && status !== 'expired' && <button onClick={share}>{copied ? 'Ссылка скопирована' : 'Поделиться'} <span aria-hidden="true">↗</span></button>}
     </header>
     {manualLink && status !== 'expired' && <label class="notice">Ссылка на сессию <input readOnly value={location.href} onFocus={event => event.target.select()}/></label>}
     <main class="room">
       <div class="toolbar"><h1>Код сессии</h1><div class={'status ' + status} role="status"><i/>{statusLabels[status]}</div></div>
       {status === 'expired' && <a href="/">Создать сессию</a>}
-      {status === 'connecting' && <p class="notice">Ожидаем документ…</p>}
+      {replica && <CodeEditor replica={replica} />}
+      {!replica && status !== 'expired' && <p class="notice">Ожидаем документ…</p>}
     </main>
   </div>
 }

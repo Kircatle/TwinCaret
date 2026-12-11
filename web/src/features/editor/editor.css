@@ -1,0 +1,9 @@
+.editor { flex: 1; min-height: 0; }
+.editor .cm-editor { height: 100%; outline: none; }
+.editor .cm-scroller { font: .98rem/1.65 "IBM Plex Mono", ui-monospace, monospace; overflow: auto; }
+.editor .cm-content { padding-block: 1.25rem; caret-color: var(--accent); }
+.editor .cm-line { padding-inline: .9rem; }
+.editor .cm-gutters { background: #101814; color: #799282; border-color: #26362c; }
+.editor .cm-lineNumbers .cm-gutterElement { padding-inline: 1rem .75rem; }
+.editor .cm-selectionBackground, .editor .cm-focused .cm-selectionBackground { background: #395b45; }
+.editor .cm-cursor { border-left-color: var(--accent); }
