@@ -28,4 +28,8 @@
 ## 5. End-to-end acceptance
 
 - [x] 5.1 Exercise the flow in three isolated browser contexts against a separately started frontend, API, and Redis. The creator shares the link, the invitees edit one line concurrently, the creator leaves, and one invitee types offline and reconnects. Compare the entire text and cursors in the remaining editors.
-- [ ] 5.2 Disconnect all participants, wait for expiration using a test TTL, and create a new session from a previously open tab. Open both links in a clean browser and verify the results against the recovery specification.
+- [x] 5.2 Disconnect all participants, wait for expiration using a test TTL, and create a new session from a previously open tab. Open both links in a clean browser and verify the results against the recovery specification.
+
+## Acceptance status
+
+The acceptance suite covers all 15 tasks. It builds the Rust service and production frontend, runs the Rust and JavaScript tests, and starts the Compose services independently. Browser checks cover concurrent edits, cursor movement, selections during insertion, offline merging, and independent recovery after expiration. The Compose check verifies that Redis loses session data on restart. [GitHub Actions acceptance run](https://github.com/Kircatle/TwinCaret/actions/runs/48736774333)

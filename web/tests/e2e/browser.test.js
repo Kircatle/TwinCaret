@@ -124,3 +124,47 @@ test('three browsers share a document, cursors, selections and concurrent offlin
   assert.equal(await a.text(), await b.text())
   assert.ok(!(await a.text()).includes('discard-on-reload'))
 })
+
+test('expired editors can fork independently, including edits made during creation', async t => {
+  const app = await service(t, 2)
+  const site = await frontend(t, app.base)
+  const browser = await browserFor(t)
+  const [a, b, visitor] = await Promise.all(Array.from({ length: 3 }, () => participant(browser)))
+  const path = await app.create()
+  const oldUrl = site + path
+  await Promise.all([a.open(oldUrl), b.open(oldUrl)])
+  await Promise.all([a.disconnect(), b.disconnect()])
+  await a.type('alpha')
+  await b.type('bravo')
+  await until(async () => await app.redisCli('EXISTS', app.key(path)) === '0', 'old session expiry')
+  a.resume()
+  b.resume()
+  const fork = user => user.page.getByRole('button', { name: 'Создать новую сессию с этим кодом' })
+  await Promise.all([fork(a).waitFor(), fork(b).waitFor()])
+
+  await a.page.route('**/api/sessions', route => route.abort(), { times: 1 })
+  await fork(a).click()
+  await a.page.getByRole('alert').waitFor()
+  assert.equal(await a.text(), 'alpha')
+
+  let release
+  const pending = new Promise(resolve => { release = resolve })
+  let arrived
+  const started = new Promise(resolve => { arrived = resolve })
+  await a.page.route('**/api/sessions', async route => { arrived(); await pending; await route.continue() }, { times: 1 })
+  await fork(a).click()
+  await started
+  await a.type('-late')
+  release()
+  await fork(b).click()
+  await until(() => a.page.url() !== oldUrl && b.page.url() !== oldUrl, 'new links')
+  await a.page.getByText('На связи', { exact: true }).waitFor()
+  assert.notEqual(a.page.url(), b.page.url())
+  await visitor.open(a.page.url())
+  await until(async () => (await visitor.text()) === 'alpha-late', 'all fork edits')
+  await visitor.open(b.page.url())
+  assert.equal(await visitor.text(), 'bravo')
+  await visitor.page.goto(oldUrl)
+  await visitor.page.getByText('Сессия завершена', { exact: true }).waitFor()
+  assert.equal(await visitor.editor.count(), 0)
+})
