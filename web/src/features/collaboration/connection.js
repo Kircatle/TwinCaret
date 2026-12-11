@@ -13,6 +13,7 @@ export class Connection {
   connect(path) {
     this.stop()
     this.path = path
+    this.delay = 250
     this.open()
   }
 
@@ -39,6 +40,8 @@ export class Connection {
         return
       }
       this.onStatus('offline')
+      this.retry = setTimeout(() => this.open(), this.delay)
+      this.delay = Math.min(this.delay * 2, 5000)
     }
   }
 
@@ -54,6 +57,7 @@ export class Connection {
         this.replica.apply(body)
         break
       case wire.READY:
+        this.delay = 250
         this.onStatus('online')
         this.replica.announce()
         break
@@ -78,6 +82,7 @@ export class Connection {
   }
 
   stop() {
+    clearTimeout(this.retry)
     const previous = this.socket
     this.socket = null
     this.exchangedVector = false
