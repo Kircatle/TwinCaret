@@ -27,5 +27,5 @@
 
 ## 5. End-to-end acceptance
 
-- [ ] 5.1 Exercise the flow in three isolated browser contexts against a separately started frontend, API, and Redis. The creator shares the link, the invitees edit one line concurrently, the creator leaves, and one invitee types offline and reconnects. Compare the entire text and cursors in the remaining editors.
+- [x] 5.1 Exercise the flow in three isolated browser contexts against a separately started frontend, API, and Redis. The creator shares the link, the invitees edit one line concurrently, the creator leaves, and one invitee types offline and reconnects. Compare the entire text and cursors in the remaining editors.
 - [ ] 5.2 Disconnect all participants, wait for expiration using a test TTL, and create a new session from a previously open tab. Open both links in a clean browser and verify the results against the recovery specification.
