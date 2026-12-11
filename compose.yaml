@@ -1,0 +1,30 @@
+name: twincaret
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+  backend:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    environment:
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "8081:8080"
+    depends_on:
+      redis:
+        condition: service_healthy
+  frontend:
+    build: ./web
+    environment:
+      BACKEND_URL: ${BACKEND_URL:-http://backend:8080}
+    ports:
+      - "8080:8080"
