@@ -1,36 +1,36 @@
 # TwinCaret
 
-Совместный редактор кода на Rust и JavaScript. Создайте сессию, нажмите «Поделиться» и откройте ссылку во втором браузере. Все участники могут одновременно печатать и видеть чужие курсоры.
+TwinCaret is a collaborative code editor built with Rust and JavaScript. Create a session, use the share button to copy its link, and open it in a second browser. Everyone can type at the same time and see each other's cursors.
 
-## Запуск
+## Running TwinCaret
 
-Из корня проекта можно запустить фронтенд и API по отдельности через Docker Compose.
+Run these Docker Compose targets from the project root to start the frontend and API together or separately.
 
-| Команда | Что запускается | Адрес по умолчанию |
+| Command | Starts | Default URL |
 | --- | --- | --- |
-| `make frontend` | Фронтенд | [localhost:8080](http://localhost:8080) |
-| `make backend` | Rust API и Redis | [localhost:8081/api/health](http://localhost:8081/api/health) |
-| `make up` или `make` | Весь проект | [localhost:8080](http://localhost:8080) |
+| `make frontend` | Frontend | [localhost:8080](http://localhost:8080) |
+| `make backend` | Rust API and Redis | [localhost:8081/api/health](http://localhost:8081/api/health) |
+| `make up` or `make` | All services | [localhost:8080](http://localhost:8080) |
 
-При запуске на одной машине сервисы можно поднимать в любом порядке. Главная страница доступна сразу после запуска фронта. Для создания сессии нужен работающий API. Если порт 8080 ещё занят контейнером `app` от предыдущей версии, остановите этот контейнер перед запуском фронта.
+On a single machine, you can start the services in either order. The home page is available as soon as the frontend starts. Creating a session requires a running API. If the `app` container from an earlier version still occupies port 8080, stop it before starting the frontend.
 
-### Фронт и бэк на разных машинах
+### Running the frontend and API on separate machines
 
-На машине с API выполните `make backend`. На машине с фронтендом укажите адрес API, доступный из контейнера фронта.
+On the API host, run `make backend`. On the frontend host, set the API URL to an address the frontend container can reach.
 
 ```sh
 make frontend BACKEND_URL=https://api.example.com
 ```
 
-Замените пример на свой адрес, например `http://10.0.0.12:8081` в частной сети. Указывайте схему, хост и при необходимости порт. Путь `/api` фронтенд добавляет сам. Для постоянной настройки можно записать `BACKEND_URL` в файл `.env` рядом с `compose.yaml`.
+Replace the example URL with your own, such as `http://10.0.0.12:8081` on a private network. Include the scheme, host, and port if needed. The frontend adds the `/api` path. To reuse this setting, put `BACKEND_URL` in a `.env` file next to `compose.yaml`.
 
-Фронтенд раздаёт сборку через Caddy и пересылает на `BACKEND_URL` запросы `/api/*`, включая WebSocket. Адрес бэка задаётся при запуске контейнера. Ссылки на сессии ведут на тот же домен, который открыл пользователь. Если перед фронтендом стоит HTTPS-прокси, он должен пропускать WebSocket. [Проксирование в Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+Caddy serves the frontend build and forwards `/api/*` requests to `BACKEND_URL`, including WebSocket connections. The container reads the backend URL at startup. Session links use the same domain the visitor opened. If you run an HTTPS proxy in front of the frontend, configure it to forward WebSocket connections. [Caddy reverse proxy documentation](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
 
-`make logs` показывает логи сервисов на текущей машине. `make down` останавливает их. Остановка Redis завершает временные сессии.
+`make logs` follows the service logs on the current machine. `make down` stops the services. Stopping Redis ends the temporary sessions.
 
-### Разработка без Docker
+### Developing without Docker
 
-Нужны Rust 1.94+, Node.js 22.12+ и Redis 7+. Запустите команды в отдельных терминалах из корня проекта.
+You need Rust 1.94+, Node.js 22.12+, and Redis 7+. Run each of the following in a separate terminal from the project root.
 
 **Redis**
 
@@ -44,42 +44,42 @@ redis-server --bind 127.0.0.1 --port 6380 --save "" --appendonly no
 LISTEN_ADDR=127.0.0.1:8081 REDIS_URL=redis://127.0.0.1:6380 cargo run -p twincaret
 ```
 
-**Фронтенд с автоматическим обновлением**
+**Frontend with hot reload**
 
 ```sh
 npm --prefix web install
 npm --prefix web run dev
 ```
 
-Откройте [localhost:5173](http://localhost:5173). Vite по умолчанию обращается к API на `http://127.0.0.1:8081`. Для работы с другим сервером запустите `BACKEND_URL=https://api.example.com npm --prefix web run dev`.
+Open [localhost:5173](http://localhost:5173). By default, Vite forwards API requests to `http://127.0.0.1:8081`. To use a different server, run `BACKEND_URL=https://api.example.com npm --prefix web run dev`.
 
-## Жизненный цикл
+## Session lifecycle
 
-- Сервер обновляет срок жизни, пока в сессии есть подключение. После ухода последнего участника у ссылки остаётся 30 минут. Перезапуск выделенного Redis удаляет все сессии.
-- Ввод при потере сети остаётся в памяти вкладки. При возвращении связи клиент и сервер обмениваются пропущенными правками. Перезагрузка до синхронизации уничтожает локальный черновик.
-- Если срок сессии истёк, открытая вкладка позволяет продолжить редактирование и создать новую ссылку с текущим текстом.
+- The server keeps the session alive while anyone is connected. The link stays valid for 30 minutes after the last participant leaves. Restarting the dedicated Redis instance clears all sessions.
+- If the network connection drops, the tab keeps your edits in memory. When the connection returns, the client and server exchange any edits they missed. Reloading the tab before it syncs discards the unsynced draft.
+- If the session expires while your tab is open, you can keep editing and create a new session link with the current text.
 
-## Структура
+## Project structure
 
-Сервер собирается в один Rust-бинарник. Точка входа `server/src/main.rs` читает конфигурацию и подключает реализации к сервису сессий.
+The server builds as a single Rust binary. Its entry point, `server/src/main.rs`, reads the configuration and connects the session service to its adapters.
 
-| Каталог сервера | Что в нём менять |
+| Server directory | What it handles |
 | --- | --- |
-| [sessions](server/src/sessions/) | Создание сессий и реестр комнат, состав участников, рассылку изменений и правила работы с кэшем. Здесь объявлен [контракт хранилища](server/src/sessions/store.rs). |
-| [collaboration](server/src/collaboration/) | Операции над документом Yrs, команды синхронизации и формат сообщений присутствия. |
-| [adapters](server/src/adapters/) | HTTP-маршруты, WebSocket-соединения и реализацию хранилища на Redis. |
+| [sessions](server/src/sessions/) | Session creation, the room registry, membership, update broadcasts, and cache rules. This directory defines the [storage interface](server/src/sessions/store.rs). |
+| [collaboration](server/src/collaboration/) | Yrs document operations, synchronization commands, and the presence message format. |
+| [adapters](server/src/adapters/) | HTTP routes, WebSocket connections, and the Redis storage implementation. |
 
-На клиенте маршруты выбираются в [точке входа](web/src/app/main.jsx). Код страницы сессии и редактор загружаются при открытии ссылки на документ.
+On the client, the [entry point](web/src/app/main.jsx) selects the route. The session page and editor load when someone opens a document link.
 
-| Каталог клиента | Что в нём менять |
+| Client directory | What it handles |
 | --- | --- |
-| [pages](web/src/pages/) | Экраны главной и сессии. Рядом с каждым экраном лежат его стили. |
-| [features/sessions](web/src/features/sessions/) | Создание сессии по HTTP, подключение открытой вкладки и переход с черновиком на новую ссылку. |
-| [features/collaboration](web/src/features/collaboration/) | Реплику Yjs, присутствие участников, сетевой протокол и переподключение. |
-| [features/editor](web/src/features/editor/) | Компонент CodeMirror, его расширения и стили. |
-| [ui](web/src/ui/) | Компоненты, которые используют несколько страниц. |
+| [pages](web/src/pages/) | The home and session pages. Each page's styles live alongside it. |
+| [features/sessions](web/src/features/sessions/) | Creating sessions over HTTP, connecting the open tab, and moving its draft to a new session link. |
+| [features/collaboration](web/src/features/collaboration/) | The Yjs replica, participant presence, the network protocol, and reconnection. |
+| [features/editor](web/src/features/editor/) | The CodeMirror component, its extensions, and its styles. |
+| [ui](web/src/ui/) | Components shared across pages. |
 
-## Проверка
+## Build and test
 
 ```sh
 cargo test --workspace
@@ -90,6 +90,6 @@ npm --prefix web run build
 npm --prefix web test
 ```
 
-В `web/tests/` наборы разделены на `unit/`, `integration/` и `e2e/`. Для запуска одного набора доступны `npm --prefix web run test:unit`, `test:integration` и `test:e2e` с тем же префиксом.
+The suites in `web/tests/` are organized into `unit/`, `integration/`, and `e2e/`. To run one suite, use `npm --prefix web run test:unit`, `npm --prefix web run test:integration`, or `npm --prefix web run test:e2e`.
 
-Интеграционные тесты запускают собственные процессы Redis и API на loopback. Браузерные тесты дополнительно поднимают собранный фронтенд через Vite Preview на отдельном порту. Для системного Chromium можно задать `CHROMIUM_PATH`. Тестовый набор использует укороченный `SESSION_TTL_SECONDS`. По умолчанию приложение использует 1800 секунд.
+Integration tests start their own Redis and API processes on the loopback interface. Browser tests also serve the frontend build with Vite Preview on a separate port. To use a system installation of Chromium, set `CHROMIUM_PATH` to its executable. The tests use a shorter `SESSION_TTL_SECONDS` value. The application default is 1800 seconds.
