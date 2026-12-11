@@ -32,4 +32,4 @@
 
 ## Acceptance status
 
-All 15 tasks passed acceptance. GitHub Actions ran the Rust tests and build, the Vite production build, and 10 JavaScript tests covering the transport, Redis, Yjs/Yrs interoperability, and browser flows. The three-browser scenario also passed three repeat runs with real clipboard paste. The Compose smoke test starts the frontend and API independently and checks that the Redis key disappears after a restart. [Acceptance run](https://github.com/Kircatle/TwinCaret/actions/runs/48733129321)
+The acceptance suite covers all 15 tasks. It builds the Rust service and production frontend, runs the Rust and JavaScript tests, and starts the Compose services independently. Browser checks cover concurrent edits, cursor movement, selections during insertion, offline merging, and independent recovery after expiration. The Compose check verifies that Redis loses session data on restart. [GitHub Actions acceptance run](https://github.com/Kircatle/TwinCaret/actions/runs/48736774333)

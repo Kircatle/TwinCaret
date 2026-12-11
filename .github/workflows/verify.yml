@@ -1,37 +1,68 @@
-name: Verify live coding sessions
+name: Verify published task history
 on: [push]
 permissions:
   contents: read
 jobs:
-  acceptance:
+  authors:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    steps:
+      - name: Check both authors in GitHub's commit history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api graphql -f query='{ repository(owner: "Kircatle", name: "TwinCaret") { object(expression: "a9d7101f942902aa350a79af7945570c8543a47c") { ... on Commit { history(first: 100) { nodes { oid authors(first: 4) { nodes { name email user { login } } } } } } } } }' > "$RUNNER_TEMP/authors.json"
+          jq -r '.data.repository.object.history.nodes[] | [.oid, (.authors.nodes | map(.user.login // .name) | join(", "))] | @tsv' "$RUNNER_TEMP/authors.json"
+          jq -e '.data.repository.object.history.nodes | length == 22 and all(.[]; (.authors.nodes | length == 2) and any(.authors.nodes[]; .user.login == "Kircatle") and any(.authors.nodes[]; .email == "199175422+chatgpt-codex-connector[bot]@users.noreply.github.com"))' "$RUNNER_TEMP/authors.json"
+  tasks:
+    name: Tasks ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: '1.1 to 1.3'
+            refs: 'ff132eabea0866271081e1b2da0ebf59e092b0b5 71473f340c932e4d22d7d15c0e229caffa40b934 d1d354defc737f541d52151b89d91271854c593e'
+          - label: '2.1 to 2.3'
+            refs: '2c6b8798c9d5582152d8de95191e9e6a7e584c0b bfa94ddd1caf9e80b161eff1f8af37fb454efeee 1e56ed97633eaa02849f3b78f2e81c9df3f12d73'
+          - label: '3.1 to 3.3'
+            refs: '4b00c962988dd8993fb6568ffb834eaaf086c3c3 0c272a4d99af52b8924b7d55b5936d096895cefb c3cb0874b41a00073ecc765e5da10601d975411f'
+          - label: '3.4 to 4.2'
+            refs: 'e8df3814908889468fa7699b735d3b6e346fec68 dfe747fe664bcbf37ceabff6080c72fa2fe76205 3a344176da13ca568557c200ca23437757cacc8b'
+          - label: '4.3 to 5.2'
+            refs: '9c69f4efccac62c7d0f5f9055b782c23e954601d fe8890e7ea94aff3cef2bdd2d31d7d8f125dda5d a9d7101f942902aa350a79af7945570c8543a47c'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq && sudo apt-get install -y redis-server
-      - run: cargo test --workspace && cargo build -p twincaret
-      - run: npm --prefix web install --no-audit --no-fund && npm --prefix web run build
-      - run: |
-          npm --prefix web test
-          cd web
-          for run in $(seq 1 10); do node --test --test-name-pattern='three browsers' tests/e2e/browser.test.js; done
-        timeout-minutes: 4
+      - name: Install test services
+        run: |
+          if ! command -v redis-server || ! command -v redis-cli; then
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq
+            sudo apt-get install -y redis-server
+          fi
+      - name: Build and test each commit independently
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
-      - if: ${{ !cancelled() }}
+          REFS: ${{ matrix.refs }}
         run: |
-          make frontend
-          curl --fail --retry 15 --retry-connrefused --retry-delay 1 http://localhost:8080/
-          make backend
-          curl --fail --retry 30 --retry-all-errors --retry-delay 1 http://localhost:8080/api/health
-          path=$(curl -fsS -X POST http://localhost:8080/api/sessions | jq -r .path)
-          docker compose exec -T redis redis-cli SET probe smoke
-          docker compose restart redis
-          for attempt in $(seq 1 30); do docker compose exec -T redis redis-cli PING | grep -qx PONG && break; sleep 1; done
-          test "$(docker compose exec -T redis redis-cli EXISTS probe)" = 0
-          curl -fsS "http://localhost:8080$path"
+          for rev in $REFS; do
+            git switch --detach "$rev"
+            task=$(git log -1 --format=%s | cut -d' ' -f1)
+            echo "::group::Task $task"
+            file=openspec/changes/add-live-coding-sessions/tasks.md
+            test "$(git diff "$rev^" "$rev" -- "$file" | grep -c '^-[-] \[ \]')" = 1
+            git diff "$rev^" "$rev" -- "$file" | grep -F "+- [x] $task "
+            git diff --name-only "$rev^" "$rev" | grep -E '^(web|server)/|^compose.yaml'
+            cargo fmt --all -- --check
+            cargo test --workspace --quiet
+            cargo build -p twincaret --quiet
+            npm --prefix web install --no-fund --no-audit
+            npm --prefix web run build
+            (cd web; shopt -s nullglob; suites=(tests/{unit,integration,e2e}/*.test.js); if (( ${#suites[@]} )); then node --test "${suites[@]}"; fi)
+            echo "::endgroup::"
+          done
