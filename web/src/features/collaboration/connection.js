@@ -6,6 +6,7 @@ export class Connection {
     this.onStatus = onStatus
     this.unobserve = replica.observe(
       update => this.sendLocal(wire.UPDATE, update),
+      presence => this.sendLocal(wire.PRESENCE, presence),
     )
   }
 
@@ -32,6 +33,7 @@ export class Connection {
     socket.onclose = ({ code }) => {
       if (socket !== this.socket) return
       this.socket = null
+      this.replica.removePeers()
       if (code === 4404) {
         this.onStatus('expired')
         return
@@ -53,7 +55,16 @@ export class Connection {
         break
       case wire.READY:
         this.onStatus('online')
+        this.replica.announce()
         break
+      case wire.PRESENCE:
+        this.replica.acceptPresence(body)
+        break
+      case wire.LEFT: {
+        const id = new DataView(body.buffer, body.byteOffset, body.byteLength).getUint32(0)
+        this.replica.removePeers([id])
+        break
+      }
       default: throw new Error('Unknown session frame')
     }
   }
@@ -74,6 +85,7 @@ export class Connection {
       previous.onopen = previous.onmessage = previous.onclose = null
       previous.close()
     }
+    this.replica.removePeers()
   }
 
   destroy() {

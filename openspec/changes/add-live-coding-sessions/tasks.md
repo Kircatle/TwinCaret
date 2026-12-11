@@ -17,7 +17,7 @@
 - [x] 3.1 Allow session creation from the home page, add the session route, and support copying the link. In two independent browser contexts, verify access without registration, distinct links, and the session-ended status on a first visit to an expired link.
 - [x] 3.2 Connect CodeMirror to a single local Yjs text document. Verify multiline paste, indentation, line numbering after deleting a line, and copied text without line numbers.
 - [x] 3.3 Implement two-way synchronization on entry, conditional writes to Redis, and broadcasts of accepted updates. Verify identical text in three clients after insertions at the same position, recovery from Redis after restarting the Rust service, and reconnection of a slow client whose queue overflows.
-- [ ] 3.4 Transmit presence separately from text. In browsers, verify remote cursor movement without typing, a word staying selected when a line is inserted before it, and markers disappearing when a tab closes or the connection drops.
+- [x] 3.4 Transmit presence separately from text. In browsers, verify remote cursor movement without typing, a word staying selected when a line is inserted before it, and markers disappearing when a tab closes or the connection drops.
 
 ## 4. Offline edits and recovery
 

@@ -8,7 +8,7 @@ import './session.css'
 const statusLabels = { connecting: 'Подключение…', online: 'На связи', offline: 'Нет связи', expired: 'Сессия завершена' }
 
 export function SessionPage() {
-  const { status, replica } = useSession()
+  const { status, people, replica } = useSession()
   const [copied, setCopied] = useState(false)
   const [manualLink, setManualLink] = useState(false)
 
@@ -38,5 +38,6 @@ export function SessionPage() {
       {replica && <CodeEditor replica={replica} />}
       {!replica && status !== 'expired' && <p class="notice">Ожидаем документ…</p>}
     </main>
+    {replica && <footer><span>Обычный текст</span><span>{status === 'online' ? 'Участников онлайн · ' + people : 'Текст открыт в этой вкладке'}</span></footer>}
   </div>
 }
