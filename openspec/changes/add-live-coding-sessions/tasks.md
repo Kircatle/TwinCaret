@@ -28,4 +28,8 @@
 ## 5. End-to-end acceptance
 
 - [x] 5.1 Exercise the flow in three isolated browser contexts against a separately started frontend, API, and Redis. The creator shares the link, the invitees edit one line concurrently, the creator leaves, and one invitee types offline and reconnects. Compare the entire text and cursors in the remaining editors.
-- [ ] 5.2 Disconnect all participants, wait for expiration using a test TTL, and create a new session from a previously open tab. Open both links in a clean browser and verify the results against the recovery specification.
+- [x] 5.2 Disconnect all participants, wait for expiration using a test TTL, and create a new session from a previously open tab. Open both links in a clean browser and verify the results against the recovery specification.
+
+## Acceptance status
+
+All 15 tasks passed acceptance. GitHub Actions ran the Rust tests and build, the Vite production build, and 10 JavaScript tests covering the transport, Redis, Yjs/Yrs interoperability, and browser flows. The three-browser scenario also passed three repeat runs with real clipboard paste. The Compose smoke test starts the frontend and API independently and checks that the Redis key disappears after a restart. [Acceptance run](https://github.com/Kircatle/TwinCaret/actions/runs/48733129321)
