@@ -1,3 +1,5 @@
+mod collaboration;
+
 use axum::{Router, http::StatusCode, routing::get};
 use std::{env, error::Error};
 
