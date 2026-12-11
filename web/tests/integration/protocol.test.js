@@ -49,3 +49,23 @@ test('Yjs ↔ Yrs merges offline Unicode inserts and deletes exactly once across
   assert.equal(textOf(isolated), '')
   await Promise.all([isolated.close(), first.close(), second.close(), third.close()])
 })
+
+test('idle sockets keep the session alive and last leave starts a fresh full TTL', async t => {
+  const app = await service(t, 2)
+  const path = await app.create()
+  const first = new Peer(app.base, path)
+  await first.ready
+  await sleep(2700)
+  assert.equal(await app.redisCli('EXISTS', app.key(path)), '1')
+  await first.close()
+  await sleep(1000)
+  const returning = new Peer(app.base, path)
+  await returning.ready
+  const next = new Peer(app.base, path)
+  await Promise.all([returning.close(), next.ready])
+  await sleep(2200)
+  assert.equal(await app.redisCli('EXISTS', app.key(path)), '1')
+  await next.close()
+  await until(async () => await app.redisCli('EXISTS', app.key(path)) === '0', 'expiration')
+  assert.equal((await new Peer(app.base, path).closed).code, 4404)
+})

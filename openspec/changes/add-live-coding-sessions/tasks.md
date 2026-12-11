@@ -10,7 +10,7 @@
 
 - [x] 2.1 Implement creation of empty sessions and sessions seeded with CRDT state. Use an integration test to verify unique links, initial contents, a TTL of 1800 seconds, and a failure response when Redis is unavailable.
 - [x] 2.2 Implement WebSocket connections and ordered event handling per session. Verify isolation between two links, distinct outcomes for a missing key and a temporary failure, and joining while someone edits the document.
-- [ ] 2.3 Track live connections, implement ping/pong, and release empty sessions. Use a controlled clock or a shorter test TTL to verify an idle connection, a return before expiration, a second departure by the last participant, and expiration at the boundary. Test the race between the last departure and a new arrival.
+- [x] 2.3 Track live connections, implement ping/pong, and release empty sessions. Use a controlled clock or a shorter test TTL to verify an idle connection, a return before expiration, a second departure by the last participant, and expiration at the boundary. Test the race between the last departure and a new arrival.
 
 ## 3. Editor and online synchronization
 

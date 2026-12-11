@@ -93,6 +93,7 @@ impl Room {
         if let Ok(room) = active_for(&mut state, peer) {
             room.leave(peer);
             if room.is_empty() {
+                let _ = self.store.touch(&self.id).await;
                 *state = None;
             }
         }
