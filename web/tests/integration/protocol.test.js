@@ -75,3 +75,21 @@ test('idle sockets keep the session alive and last leave starts a fresh full TTL
   await until(async () => await app.redisCli('EXISTS', app.key(path)) === '0', 'expiration')
   assert.equal((await new Peer(app.base, path).closed).code, 4404)
 })
+
+test('a temporary Redis write failure keeps acknowledged text and can be retried', async t => {
+  const app = await service(t)
+  const path = await app.create()
+  const peer = new Peer(app.base, path)
+  await peer.ready
+  const edit = change(peer.doc, text => text.insert(0, 'сеть'))
+  await app.redisCli('CONFIG', 'SET', 'maxmemory', '1')
+  peer.send(UPDATE, edit)
+  assert.equal((await peer.closed).code, 1013)
+  await app.redisCli('CONFIG', 'SET', 'maxmemory', '0')
+  const retry = new Peer(app.base, path, peer.doc)
+  await retry.ready
+  const observer = new Peer(app.base, path)
+  await observer.ready
+  assert.equal(observer.doc.getText('code').toString(), 'сеть')
+  await Promise.all([retry.close(), observer.close()])
+})

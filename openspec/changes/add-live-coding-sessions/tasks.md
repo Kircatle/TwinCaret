@@ -22,7 +22,7 @@
 ## 4. Offline edits and recovery
 
 - [x] 4.1 Keep the local replica editable during a network outage and show the connection status while retrying. Verify edits on both sides of the outage and during synchronization, including redelivery of an insertion after the sender loses the response.
-- [ ] 4.2 Distinguish an expired session from a temporary server failure. Verify recovery of the original session after a temporary Redis write error and retention of local text after confirmed expiration. Reloading before transmission should discard only unsynchronized local edits.
+- [x] 4.2 Distinguish an expired session from a temporary server failure. Verify recovery of the original session after a temporary Redis write error and retention of local text after confirmed expiration. Reloading before transmission should discard only unsynchronized local edits.
 - [ ] 4.3 Allow creation of a new session from the tab's text after expiration. Verify that typing remains available when creation fails and while a successful request is pending, that the new link contains all lines typed, and that the old link stays expired. Independent creation from two tabs should produce two links.
 
 ## 5. End-to-end acceptance
