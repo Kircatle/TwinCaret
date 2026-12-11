@@ -2,7 +2,7 @@
 
 ## 1. Application foundation and data exchange
 
-- [ ] 1.1 Create an Axum application in Rust and a Preact client in JavaScript with Vite. Verify independent builds and client loading from a separate server that proxies HTTP and WebSocket traffic to the configured API address.
+- [x] 1.1 Create an Axum application in Rust and a Preact client in JavaScript with Vite. Verify independent builds and client loading from a separate server that proxies HTTP and WebSocket traffic to the configured API address.
 - [ ] 1.2 Pin compatible versions of Yjs, Yrs, and the CodeMirror binding. Test v1 updates in both directions between JavaScript and Rust, including concurrent insertions, deletion, Unicode, and redelivery.
 - [ ] 1.3 Add a local startup configuration with Redis in cache-only mode and write brief startup instructions. Follow them from a clean state, check the RDB and AOF settings, and confirm that the previous key is gone after a Redis restart.
 

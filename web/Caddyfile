@@ -1,0 +1,15 @@
+:8080 {
+	root * /srv
+
+	handle /api/* {
+		reverse_proxy {$BACKEND_URL:http://backend:8080} {
+			header_up Host {upstream_hostport}
+		}
+	}
+
+	handle {
+		@session path /s/*
+		rewrite @session /index.html
+		file_server
+	}
+}
