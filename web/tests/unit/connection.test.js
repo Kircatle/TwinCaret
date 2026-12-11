@@ -22,18 +22,22 @@ function setup(t) {
   globalThis.location = new URL('https://editor.example/s/one')
   Socket.sockets = []
   const states = []
+  const roles = []
   const replica = {
     changes: [],
     observe(edit) { this.edit = value => { this.changes.push(value); edit([value]) }; return () => {} },
     vector: () => [9], difference() { return this.changes },
     apply() {}, announce() {}, removePeers() {},
   }
-  const connection = new Connection(replica, state => states.push(state))
+  const connection = new Connection(replica, (state, creator) => {
+    states.push(state)
+    if (state === 'online') roles.push(creator)
+  })
   t.after(() => { connection.destroy(); Object.assign(globalThis, original) })
   connection.connect('/s/one')
   const socket = Socket.sockets.at(-1)
   socket.open()
-  return { replica, states, connection, socket }
+  return { replica, states, roles, connection, socket }
 }
 
 test('offline edits enter the handshake and typing during sync is sent immediately', async t => {
@@ -55,6 +59,19 @@ test('offline edits enter the handshake and typing during sync is sent immediate
   assert.deepEqual(next.sent.at(-1), [wire.SYNC_REPLY, 11, 12, 13])
   next.deliver(wire.READY)
   assert.equal(states.at(-1), 'online')
+})
+
+test('every sync confirms the role again and an empty sync-complete body means a guest', async t => {
+  const { roles, socket } = setup(t)
+  socket.deliver(wire.VECTOR, [0])
+  socket.deliver(wire.READY, [1])
+  socket.close(1013)
+  await sleep(300)
+  const next = Socket.sockets.at(-1)
+  next.open()
+  next.deliver(wire.VECTOR, [0])
+  next.deliver(wire.READY)
+  assert.deepEqual(roles, [true, false])
 })
 
 test('expiry stops retries, the next session gets the same editable replica', async t => {

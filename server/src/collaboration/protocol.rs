@@ -59,8 +59,8 @@ impl Frame {
     pub(crate) fn left(client_id: u32) -> Self {
         Self::new(LEFT, &client_id.to_be_bytes())
     }
-    pub(crate) fn ready() -> Self {
-        Self::new(READY, &[])
+    pub(crate) fn ready(creator: bool) -> Self {
+        Self::new(READY, &[u8::from(creator)])
     }
     pub(crate) fn into_bytes(self) -> Bytes {
         self.0

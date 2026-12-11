@@ -2,13 +2,14 @@ import { h } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { Brand } from '../../ui/brand.jsx'
 import { CodeEditor } from '../../features/editor/code-editor.jsx'
+import { ProtectedFrame } from '../../features/protection/protected-frame.jsx'
 import { useSession } from '../../features/sessions/use-session.js'
 import './session.css'
 
 const statusLabels = { connecting: 'Подключение…', online: 'На связи', offline: 'Нет связи', expired: 'Сессия завершена' }
 
 export function SessionPage() {
-  const { status, people, replica, fork } = useSession()
+  const { status, people, replica, creator, fork } = useSession()
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -51,12 +52,20 @@ export function SessionPage() {
       <div class="toolbar"><h1>Код сессии</h1><div class={'status ' + status} role="status"><i/>{statusLabels[status]}</div></div>
       {replica && (status === 'offline' || status === 'connecting') && <p class="notice">Можно продолжать писать. Пока связь восстанавливается, новые правки хранятся в этой вкладке.</p>}
       {status === 'expired' && <div class="notice">
-        {replica ? <button onClick={recover} disabled={busy}>{busy ? 'Создаём…' : 'Создать новую сессию с этим кодом'}</button> : <a href="/">Создать сессию</a>}
+        {!replica ? <a href="/">Создать сессию</a>
+          : creator ? <button onClick={recover} disabled={busy}>{busy ? 'Создаём…' : 'Создать новую сессию с этим кодом'}</button>
+          : 'Продолжить работу с этим кодом может только создатель сессии.'}
       </div>}
       {error && <p role="alert" class="notice">{error}</p>}
-      {replica && <CodeEditor replica={replica} />}
+      {replica && <ProtectedFrame guest={!creator} label={replica.name} session={location.pathname.split('/')[2]}>
+        <CodeEditor replica={replica} />
+      </ProtectedFrame>}
       {!replica && status !== 'expired' && <p class="notice">Ожидаем документ…</p>}
     </main>
-    {replica && <footer><span>Обычный текст</span><span>{status === 'online' ? 'Участников онлайн · ' + people : 'Текст открыт в этой вкладке'}</span></footer>}
+    {replica && <footer>
+      <span>Обычный текст</span>
+      <span>{creator ? 'Вы создатель сессии' : 'Вы гость: код защищён от копирования'}</span>
+      <span>{status === 'online' ? 'Участников онлайн · ' + people : 'Текст открыт в этой вкладке'}</span>
+    </footer>}
   </div>
 }

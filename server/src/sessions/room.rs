@@ -4,7 +4,7 @@ use tokio::{sync::Mutex, time::Instant};
 
 use super::active::{ActiveRoom, PeerId};
 use super::registry::Registry;
-use super::{Result, SessionError, SessionStore, Subscription};
+use super::{Result, Role, SessionError, SessionStore, Subscription};
 use crate::collaboration::{Command, Frame};
 
 pub(crate) struct Room {
@@ -39,7 +39,7 @@ impl Room {
         }
     }
 
-    pub(crate) async fn join(&self) -> Result<Subscription> {
+    pub(crate) async fn join(&self, role: Role) -> Result<Subscription> {
         let mut state = self.state.lock().await;
         if state.is_none() {
             let snapshot = self.store.load_and_touch(&self.id).await?;
@@ -47,7 +47,7 @@ impl Room {
         } else if let Err(error) = self.store.touch(&self.id).await {
             return Err(invalidate(&mut state, error));
         }
-        Ok(state.as_mut().unwrap().join())
+        Ok(state.as_mut().unwrap().join(role))
     }
 
     pub(crate) async fn receive(
@@ -71,7 +71,7 @@ impl Room {
                     return Err(invalidate(&mut state, error));
                 }
                 room.broadcast(peer, Frame::update(update));
-                Ok(completes_sync.then(Frame::ready))
+                Ok(completes_sync.then(|| Frame::ready(room.is_creator(peer))))
             }
             Command::Presence(presence) => {
                 room.set_presence(peer, presence)?;

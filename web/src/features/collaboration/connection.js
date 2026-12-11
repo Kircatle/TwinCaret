@@ -58,7 +58,7 @@ export class Connection {
         break
       case wire.READY:
         this.delay = 250
-        this.onStatus('online')
+        this.onStatus('online', body[0] === 1)
         this.replica.announce()
         break
       case wire.PRESENCE:

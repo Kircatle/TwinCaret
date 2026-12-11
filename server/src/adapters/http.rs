@@ -4,15 +4,18 @@ use axum::{
     Json, Router,
     body::Bytes,
     extract::{DefaultBodyLimit, Path, State, WebSocketUpgrade},
-    http::StatusCode,
-    response::Response,
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
     routing::{get, post},
 };
 use serde::Serialize;
 use tower_http::services::{ServeDir, ServeFile};
 
 use super::websocket;
-use crate::sessions::{SessionError, Sessions};
+use crate::sessions::{Role, SessionError, Sessions};
+
+const CREATOR_COOKIE: &str = "twincaret_creator";
+const CREATOR_COOKIE_MAX_AGE: u32 = 30 * 24 * 60 * 60;
 
 #[derive(Clone)]
 struct AppState {
@@ -42,8 +45,8 @@ struct Created {
 async fn create(
     State(state): State<AppState>,
     seed: Bytes,
-) -> Result<(StatusCode, Json<Created>), StatusCode> {
-    let id = state
+) -> Result<impl IntoResponse, StatusCode> {
+    let session = state
         .sessions
         .create(&seed)
         .await
@@ -51,10 +54,15 @@ async fn create(
             SessionError::Invalid => StatusCode::BAD_REQUEST,
             _ => StatusCode::SERVICE_UNAVAILABLE,
         })?;
+    let cookie = format!(
+        "{CREATOR_COOKIE}={}; Path=/api/sessions/{}; Max-Age={CREATOR_COOKIE_MAX_AGE}; HttpOnly; SameSite=Strict",
+        session.creator_key, session.id,
+    );
     Ok((
         StatusCode::CREATED,
+        [(header::SET_COOKIE, cookie)],
         Json(Created {
-            path: format!("/s/{id}"),
+            path: format!("/s/{}", session.id),
         }),
     ))
 }
@@ -62,10 +70,46 @@ async fn create(
 async fn connect(
     State(state): State<AppState>,
     Path(id): Path<String>,
+    headers: HeaderMap,
     ws: WebSocketUpgrade,
 ) -> Response {
+    let role = Role::of(&id, creator_keys(&headers));
     ws.on_upgrade(move |socket| async move {
         let room = state.sessions.room(id);
-        websocket::serve(socket, &room, state.heartbeat).await;
+        websocket::serve(socket, &room, role, state.heartbeat).await;
     })
+}
+
+fn creator_keys(headers: &HeaderMap) -> impl Iterator<Item = &str> {
+    headers
+        .get_all(header::COOKIE)
+        .into_iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|cookies| cookies.split(';'))
+        .filter_map(|cookie| cookie.trim().split_once('='))
+        .filter(|(name, _)| *name == CREATOR_COOKIE)
+        .map(|(_, key)| key)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::HeaderValue;
+
+    #[test]
+    fn creator_keys_come_from_every_cookie_header() {
+        let mut headers = HeaderMap::new();
+        headers.append(
+            header::COOKIE,
+            HeaderValue::from_static("theme=dark; twincaret_creator=first"),
+        );
+        headers.append(
+            header::COOKIE,
+            HeaderValue::from_static("twincaret_creator=second;twincaret_creatorx=no"),
+        );
+        assert_eq!(
+            creator_keys(&headers).collect::<Vec<_>>(),
+            ["first", "second"]
+        );
+    }
 }

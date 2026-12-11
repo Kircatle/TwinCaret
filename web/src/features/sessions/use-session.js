@@ -8,15 +8,19 @@ export function useSession() {
   const [status, setStatus] = useState('connecting')
   const [replicaForEditor, setReplicaForEditor] = useState(null)
   const [people, setPeople] = useState(1)
+  const [creator, setCreator] = useState(false)
 
   useEffect(() => {
     const replica = new Replica()
     const { awareness } = replica
     const refreshPeople = () => setPeople(awareness.getStates().size)
     awareness.on('change', refreshPeople)
-    const connection = new Connection(replica, next => {
+    const connection = new Connection(replica, (next, isCreator) => {
       setStatus(next)
-      if (next === 'online') setReplicaForEditor(replica)
+      if (next === 'online') {
+        setCreator(isCreator)
+        setReplicaForEditor(replica)
+      }
     })
     session.current = { replica, connection }
     const reconnect = () => connection.connect(location.pathname)
@@ -41,5 +45,5 @@ export function useSession() {
     connection.connect(path)
   }
 
-  return { status, people, replica: replicaForEditor, fork }
+  return { status, people, replica: replicaForEditor, creator, fork }
 }

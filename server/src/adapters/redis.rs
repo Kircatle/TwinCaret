@@ -31,23 +31,18 @@ fn key(id: &str) -> String {
 
 #[async_trait::async_trait]
 impl SessionStore for RedisStore {
-    async fn create(&self, snapshot: &[u8]) -> Result<String> {
-        loop {
-            let id = format!("{:032x}", rand::random::<u128>());
-            let created: Option<String> = self
-                .query(
-                    redis::cmd("SET")
-                        .arg(key(&id))
-                        .arg(snapshot)
-                        .arg("NX")
-                        .arg("EX")
-                        .arg(self.ttl_seconds),
-                )
-                .await?;
-            if created.is_some() {
-                return Ok(id);
-            }
-        }
+    async fn create(&self, id: &str, snapshot: &[u8]) -> Result<bool> {
+        let created: Option<String> = self
+            .query(
+                redis::cmd("SET")
+                    .arg(key(id))
+                    .arg(snapshot)
+                    .arg("NX")
+                    .arg("EX")
+                    .arg(self.ttl_seconds),
+            )
+            .await?;
+        Ok(created.is_some())
     }
 
     async fn load_and_touch(&self, id: &str) -> Result<Vec<u8>> {

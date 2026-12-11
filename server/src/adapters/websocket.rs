@@ -1,11 +1,11 @@
 use crate::collaboration::Command;
-use crate::sessions::{Event, Result, Room, SessionError, Subscription};
+use crate::sessions::{Event, Result, Role, Room, SessionError, Subscription};
 use axum::extract::ws::{CloseFrame, Message, WebSocket};
 use std::time::Duration;
 use tokio::time::{self, Instant};
 
-pub(super) async fn serve(mut socket: WebSocket, room: &Room, heartbeat: Duration) {
-    let result = match room.join().await {
+pub(super) async fn serve(mut socket: WebSocket, room: &Room, role: Role, heartbeat: Duration) {
+    let result = match room.join(role).await {
         Ok(mut subscription) => {
             let result = exchange(&mut socket, room, &mut subscription, heartbeat).await;
             room.leave(subscription.peer).await;

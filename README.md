@@ -1,6 +1,6 @@
 # TwinCaret
 
-TwinCaret is a collaborative code editor built with Rust and JavaScript. Create a session, use the share button to copy its link, and open it in a second browser. Everyone can type at the same time and see each other's cursors.
+TwinCaret is a collaborative code editor built with Rust and JavaScript. Create a session, use the share button to copy its link, and open it in a second browser. Everyone can type at the same time and see each other's cursors. Only the session creator can copy the code. See [Content protection](#content-protection).
 
 ## Running TwinCaret
 
@@ -23,6 +23,8 @@ make frontend BACKEND_URL=https://api.example.com
 ```
 
 Replace the example URL with your own, such as `http://10.0.0.12:8081` on a private network. Include the scheme, host, and port if needed. The frontend adds the `/api` path. To reuse this setting, put `BACKEND_URL` in a `.env` file next to `compose.yaml`.
+
+When you update both services, deploy the API first. A newer frontend connected to an older API treats every participant as a guest. Sessions created before the API update have no creator, so everyone joins them as a guest until they expire.
 
 Caddy serves the frontend build and forwards `/api/*` requests to `BACKEND_URL`, including WebSocket connections. The container reads the backend URL at startup. Session links use the same domain the visitor opened. If you run an HTTPS proxy in front of the frontend, configure it to forward WebSocket connections. [Caddy reverse proxy documentation](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
 
@@ -57,7 +59,20 @@ Open [localhost:5173](http://localhost:5173). By default, Vite forwards API requ
 
 - The server keeps the session alive while anyone is connected. The link stays valid for 30 minutes after the last participant leaves. Restarting the dedicated Redis instance clears all sessions.
 - If the network connection drops, the tab keeps your edits in memory. When the connection returns, the client and server exchange any edits they missed. Reloading the tab before it syncs discards the unsynced draft.
-- If the session expires while your tab is open, you can keep editing and create a new session link with the current text.
+- If the session expires while your tab is open, you can keep editing. The creator can also create a new session link with the current text.
+
+## Content protection
+
+The browser that creates a session is its creator. The API stores a creator key in the `twincaret_creator` cookie. The cookie is `HttpOnly`, lasts 30 days, and is sent only with that session's API requests. Every tab in the same browser profile is the creator. Anyone who opens the link in another browser or a private window, or after clearing cookies, joins as a guest. A browser that blocks cookies never becomes the creator.
+
+Guests edit and paste like everyone else, with the following restrictions:
+
+- The page blocks copying, cutting, and dragging text, the context menu, and the print and save shortcuts. Printed pages show a notice instead of the code.
+- The code is covered while the browser window is out of focus. It is also covered after Command and Shift on macOS, Windows and Shift on Windows, or Print Screen, until the next key press, click, or pointer movement. Print Screen also clears the clipboard.
+- A watermark shows the guest's participant label, the start of the session identifier, and the current date and time. The creator sees the same label next to the guest's cursor.
+- Only the creator can move the text of an expired session into a new one.
+
+These measures deter copying but cannot prevent it. Browsers do not let a page block screenshots, screen recording, or screen sharing. A guest can still photograph the screen, start a recording before switching to the editor, use a capture tool without these shortcuts, or read the text with developer tools. On Windows, the system handles Print Screen before the page sees it, so the capture may already be saved.
 
 ## Project structure
 
@@ -77,6 +92,7 @@ On the client, the [entry point](web/src/app/main.jsx) selects the route. The se
 | [features/sessions](web/src/features/sessions/) | Creating sessions over HTTP, connecting the open tab, and moving its draft to a new session link. |
 | [features/collaboration](web/src/features/collaboration/) | The Yjs replica, participant presence, the network protocol, and reconnection. |
 | [features/editor](web/src/features/editor/) | The CodeMirror component, its extensions, and its styles. |
+| [features/protection](web/src/features/protection/) | Guest restrictions, the capture cover, and the watermark around the editor. |
 | [ui](web/src/ui/) | Components shared across pages. |
 
 ## Build and test

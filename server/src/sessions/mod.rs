@@ -1,4 +1,5 @@
 mod active;
+mod creator;
 mod registry;
 mod room;
 mod store;
@@ -6,6 +7,7 @@ mod store;
 use crate::collaboration::InvalidPayload;
 
 pub(crate) use active::{Event, Subscription};
+pub(crate) use creator::Role;
 pub(crate) use registry::Sessions;
 pub(crate) use room::Room;
 pub(crate) use store::SessionStore;

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 
-use super::{Result, Room, SessionStore};
+use super::{Result, Room, SessionStore, creator};
 use crate::collaboration::Document;
 
 #[derive(Default)]
@@ -28,6 +28,11 @@ pub(crate) struct Sessions {
     store: Arc<dyn SessionStore>,
 }
 
+pub(crate) struct NewSession {
+    pub(crate) id: String,
+    pub(crate) creator_key: String,
+}
+
 impl Sessions {
     pub(crate) fn new(store: Arc<dyn SessionStore>) -> Self {
         Self {
@@ -36,13 +41,20 @@ impl Sessions {
         }
     }
 
-    pub(crate) async fn create(&self, seed: &[u8]) -> Result<String> {
+    pub(crate) async fn create(&self, seed: &[u8]) -> Result<NewSession> {
         let document = if seed.is_empty() {
             Document::default()
         } else {
             Document::from_snapshot(seed)?
         };
-        self.store.create(&document.snapshot()).await
+        let snapshot = document.snapshot();
+        loop {
+            let creator_key = creator::generate_key();
+            let id = creator::session_id(&creator_key);
+            if self.store.create(&id, &snapshot).await? {
+                return Ok(NewSession { id, creator_key });
+            }
+        }
     }
 
     pub(crate) fn room(&self, id: String) -> Arc<Room> {
@@ -70,7 +82,7 @@ mod tests {
         struct UnusedStore;
         #[async_trait::async_trait]
         impl SessionStore for UnusedStore {
-            async fn create(&self, _: &[u8]) -> Result<String> {
+            async fn create(&self, _: &str, _: &[u8]) -> Result<bool> {
                 unreachable!()
             }
             async fn load_and_touch(&self, _: &str) -> Result<Vec<u8>> {

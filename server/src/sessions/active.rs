@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::sync::broadcast;
 use tokio::time::Instant;
 
-use super::{Result, SessionError};
+use super::{Result, Role, SessionError};
 use crate::collaboration::{Document, Frame, Presence};
 
 pub(crate) type PeerId = u64;
@@ -12,9 +12,14 @@ const QUEUE_SIZE: usize = 128;
 
 pub(super) struct ActiveRoom {
     pub(super) document: Document,
-    presence: HashMap<PeerId, Option<Presence>>,
+    members: HashMap<PeerId, Member>,
     events: broadcast::Sender<Event>,
     pub(super) last_touch: Instant,
+}
+
+struct Member {
+    role: Role,
+    presence: Option<Presence>,
 }
 
 #[derive(Clone)]
@@ -34,22 +39,23 @@ impl ActiveRoom {
         let document = Document::from_snapshot(snapshot).map_err(|_| SessionError::Unavailable)?;
         Ok(Self {
             document,
-            presence: HashMap::new(),
+            members: HashMap::new(),
             events: broadcast::channel(QUEUE_SIZE).0,
             last_touch: Instant::now(),
         })
     }
 
-    pub(super) fn join(&mut self) -> Subscription {
+    pub(super) fn join(&mut self, role: Role) -> Subscription {
         let peer = NEXT_PEER.fetch_add(1, Ordering::Relaxed);
         let mut initial = vec![Frame::vector(&self.document.vector())];
-        initial.extend(
-            self.presence
-                .values()
-                .flatten()
-                .map(|state| state.frame.clone()),
+        initial.extend(self.presences().map(|state| state.frame.clone()));
+        self.members.insert(
+            peer,
+            Member {
+                role,
+                presence: None,
+            },
         );
-        self.presence.insert(peer, None);
         Subscription {
             peer,
             initial,
@@ -62,25 +68,32 @@ impl ActiveRoom {
     }
 
     pub(super) fn set_presence(&mut self, peer: PeerId, state: Presence) -> Result<()> {
-        let previous = self.presence.get(&peer).ok_or(SessionError::Unavailable)?;
-        if previous
+        let member = self
+            .members
+            .get_mut(&peer)
+            .ok_or(SessionError::Unavailable)?;
+        if member
+            .presence
             .as_ref()
             .is_some_and(|old| old.client_id != state.client_id)
         {
             return Err(SessionError::Invalid);
         }
-        self.broadcast(peer, state.frame.clone());
-        self.presence.insert(peer, Some(state));
+        let frame = state.frame.clone();
+        member.presence = Some(state);
+        self.broadcast(peer, frame);
         Ok(())
     }
 
     pub(super) fn leave(&mut self, peer: PeerId) {
-        if let Some(Some(old)) = self.presence.remove(&peer) {
+        if let Some(Member {
+            presence: Some(old),
+            ..
+        }) = self.members.remove(&peer)
+        {
             // An overlapping reconnect may already advertise the same Yjs client.
             if !self
-                .presence
-                .values()
-                .flatten()
+                .presences()
                 .any(|state| state.client_id == old.client_id)
             {
                 self.broadcast(peer, Frame::left(old.client_id));
@@ -88,12 +101,24 @@ impl ActiveRoom {
         }
     }
 
+    fn presences(&self) -> impl Iterator<Item = &Presence> {
+        self.members
+            .values()
+            .filter_map(|member| member.presence.as_ref())
+    }
+
+    pub(super) fn is_creator(&self, peer: PeerId) -> bool {
+        self.members
+            .get(&peer)
+            .is_some_and(|member| member.role == Role::Creator)
+    }
+
     pub(super) fn contains(&self, peer: PeerId) -> bool {
-        self.presence.contains_key(&peer)
+        self.members.contains_key(&peer)
     }
 
     pub(super) fn is_empty(&self) -> bool {
-        self.presence.is_empty()
+        self.members.is_empty()
     }
 
     pub(super) fn close(self, error: SessionError) {
@@ -111,8 +136,8 @@ mod tests {
     #[test]
     fn a_lagging_subscriber_does_not_interrupt_other_peers() {
         let mut room = ActiveRoom::new(&Document::default().snapshot()).unwrap();
-        let mut slow = room.join();
-        let mut fast = room.join();
+        let mut slow = room.join(Role::Guest);
+        let mut fast = room.join(Role::Guest);
         for _ in 0..=QUEUE_SIZE {
             room.broadcast(fast.peer, Frame::update(&[0, 0]));
             assert!(fast.events.try_recv().is_ok());
@@ -134,7 +159,7 @@ mod tests {
                     .encode_state_as_update_v1(&StateVector::default()),
             )
             .unwrap();
-        let rejoined = room.join();
+        let rejoined = room.join(Role::Guest);
         assert_ne!(rejoined.peer, slow.peer);
         assert_eq!(
             rejoined.initial[0],

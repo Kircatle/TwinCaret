@@ -10,9 +10,8 @@ export class Replica {
     this.awareness = new Awareness(this.doc)
     const id = this.doc.clientID
     const color = colors[id % colors.length]
-    this.awareness.setLocalStateField('user', {
-      name: 'Участник ' + id.toString(16).slice(-4), color, colorLight: color + '38',
-    })
+    this.name = 'Участник ' + id.toString(16).slice(-4)
+    this.awareness.setLocalStateField('user', { name: this.name, color, colorLight: color + '38' })
   }
 
   vector() { return Y.encodeStateVector(this.doc) }

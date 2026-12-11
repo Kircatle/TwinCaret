@@ -3,9 +3,10 @@ import * as wire from '../../src/features/collaboration/wire.js'
 
 // Raw peer lets a test delay or repeat a specific update before it reaches Rust.
 export class Peer {
-  constructor(base, path, doc = new Y.Doc()) {
+  constructor(base, path, doc = new Y.Doc(), cookie) {
     this.doc = doc
-    this.socket = new WebSocket(base.replace('http', 'ws') + '/api/sessions/' + path.split('/')[2] + '/ws')
+    this.socket = new WebSocket(base.replace('http', 'ws') + '/api/sessions/' + path.split('/')[2] + '/ws',
+      cookie && { headers: { cookie } })
     this.socket.binaryType = 'arraybuffer'
     this.closed = new Promise(resolve => this.socket.addEventListener('close', resolve, { once: true }))
     this.ready = new Promise((resolve, reject) => {
@@ -17,7 +18,7 @@ export class Peer {
           case wire.VECTOR: this.send(wire.SYNC_REPLY, Y.encodeStateAsUpdate(doc, body)); break
           case wire.SYNC_REPLY:
           case wire.UPDATE: Y.applyUpdate(doc, body); break
-          case wire.READY: resolve(); break
+          case wire.READY: this.role = body[0]; resolve(); break
         }
       }
       this.closed.then(event => reject(new Error('Closed during sync: ' + event.code)))

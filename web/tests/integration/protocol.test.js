@@ -26,6 +26,28 @@ test('Redis is volatile, creating a session is atomic and an absent link stays a
   assert.equal(await app.redisCli('EXISTS', app.key(path)), '0')
 })
 
+test('only the cookie from creating a session identifies its creator', async t => {
+  const app = await service(t)
+  const created = await fetch(app.base + '/api/sessions', { method: 'POST' })
+  const { path } = await created.json()
+  const cookie = created.headers.get('set-cookie')
+  const id = path.split('/')[2]
+  assert.match(cookie, new RegExp('^twincaret_creator=[0-9a-f]{32}; Path=/api/sessions/' + id +
+    '; Max-Age=2592000; HttpOnly; SameSite=Strict$'))
+  const secret = cookie.split(';')[0]
+  assert.ok(!path.includes(secret.split('=')[1]))
+  const other = (await fetch(app.base + '/api/sessions', { method: 'POST' })).headers.get('set-cookie').split(';')[0]
+  const peers = [
+    new Peer(app.base, path, undefined, 'theme=dark; ' + secret),
+    new Peer(app.base, path),
+    new Peer(app.base, path, undefined, 'twincaret_creator=' + '0'.repeat(32)),
+    new Peer(app.base, path, undefined, other),
+  ]
+  await Promise.all(peers.map(peer => peer.ready))
+  assert.deepEqual(peers.map(peer => peer.role), [1, 0, 0, 0])
+  await Promise.all(peers.map(peer => peer.close()))
+})
+
 test('Yjs ↔ Yrs merges offline Unicode inserts and deletes exactly once across restarts', async t => {
   const app = await service(t)
   const seed = new Y.Doc()
