@@ -5,9 +5,13 @@ import { Replica } from '../collaboration/replica.js'
 export function useSession() {
   const [status, setStatus] = useState('connecting')
   const [replicaForEditor, setReplicaForEditor] = useState(null)
+  const [people, setPeople] = useState(1)
 
   useEffect(() => {
     const replica = new Replica()
+    const { awareness } = replica
+    const refreshPeople = () => setPeople(awareness.getStates().size)
+    awareness.on('change', refreshPeople)
     const connection = new Connection(replica, next => {
       setStatus(next)
       if (next === 'expired') setReplicaForEditor(null)
@@ -23,9 +27,10 @@ export function useSession() {
       window.removeEventListener('pagehide', pause)
       window.removeEventListener('pageshow', restore)
       connection.destroy()
+      awareness.off('change', refreshPeople)
       replica.destroy()
     }
   }, [])
 
-  return { status, replica: replicaForEditor }
+  return { status, people, replica: replicaForEditor }
 }

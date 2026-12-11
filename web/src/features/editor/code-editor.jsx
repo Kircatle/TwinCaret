@@ -5,7 +5,7 @@ import { EditorView, drawSelection, keymap, lineNumbers } from '@codemirror/view
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next'
 import './editor.css'
 
-function mountEditor(parent, doc) {
+function mountEditor(parent, doc, awareness) {
   const text = doc.getText('code')
   return new EditorView({
     parent,
@@ -17,7 +17,7 @@ function mountEditor(parent, doc) {
         keymap.of(yUndoManagerKeymap),
         EditorView.contentAttributes.of({ 'aria-label': 'Код сессии', spellcheck: 'false', autocapitalize: 'off' }),
         EditorView.theme({}, { dark: true }),
-        yCollab(text, null),
+        yCollab(text, awareness),
       ],
     }),
   })
@@ -26,7 +26,7 @@ function mountEditor(parent, doc) {
 export function CodeEditor({ replica }) {
   const host = useRef(null)
   useEffect(() => {
-    const view = mountEditor(host.current, replica.doc)
+    const view = mountEditor(host.current, replica.doc, replica.awareness)
     view.focus()
     return () => view.destroy()
   }, [replica])
