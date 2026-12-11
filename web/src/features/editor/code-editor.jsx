@@ -13,6 +13,7 @@ function mountEditor(parent, doc, awareness) {
       doc: text.toString(),
       extensions: [
         lineNumbers(),
+        EditorView.updateListener.of(update => { if (update.docChanged || update.selectionSet) (window.__updates ??= []).push({changes:update.changes.toJSON(),selection:update.state.selection.toJSON(), user:update.transactions.map(t=>t.isUserEvent('select')?'select':t.isUserEvent('input')?'input':'other')}) }),
         drawSelection(),
         keymap.of(yUndoManagerKeymap),
         EditorView.contentAttributes.of({ 'aria-label': 'Код сессии', spellcheck: 'false', autocapitalize: 'off' }),

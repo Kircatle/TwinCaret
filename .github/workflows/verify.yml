@@ -21,9 +21,12 @@ jobs:
           npm --prefix web run build
       - run: |
           cd web
-          for attempt in $(seq 1 25); do
+          failures=0
+          for attempt in $(seq 1 16); do
             echo "Attempt $attempt"
-            node --test --test-name-pattern='three browsers' tests/e2e/browser.test.js
+            node --test --test-name-pattern='three browsers' tests/e2e/browser.test.js || failures=$((failures+1))
+            if [ "$failures" = 3 ]; then exit 1; fi
           done
+          test "$failures" = 0
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome

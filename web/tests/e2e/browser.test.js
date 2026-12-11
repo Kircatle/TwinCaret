@@ -1,9 +1,27 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { chromium } from 'playwright'
-import { service, until } from '../support/service.js'
+import { service, until as waitCondition } from '../support/service.js'
 import { frontend } from '../support/frontend.js'
 import { UPDATE } from '../../src/features/collaboration/wire.js'
+
+const pages = []
+async function until(fn, label) {
+  try { await waitCondition(fn, label) }
+  catch (error) {
+    for (const page of pages.filter(p => !p.isClosed())) {
+      console.log('Peer snapshot', label, JSON.stringify(await page.evaluate(() => ({
+        sel: window.__view?.state.selection.toJSON(), native: window.getSelection()?.toString(),
+        text:window.__view?.state.doc.toString(), localID:window.__replica?.doc.clientID,
+        states: [...(window.__replica?.awareness.getStates() ?? [])],
+        updates: window.__updates?.slice(-25), caret:document.querySelectorAll('.cm-ySelectionCaret').length,
+        selections: Array.from(document.querySelectorAll('.cm-ySelection'), e=>e.textContent),
+        status:document.querySelector('[role=status]')?.textContent
+      }))))
+    }
+    throw error
+  }
+}
 
 async function browserFor(t) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
@@ -14,6 +32,7 @@ async function browserFor(t) {
 async function participant(browser) {
   const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })
   const page = await context.newPage()
+  pages.push(page)
   page.on('console', msg => { if (['warning','error'].includes(msg.type())) console.log('Browser:', msg.text()) })
   page.on('pageerror', error => console.log('Page error', String(error)))
   let offline = false
