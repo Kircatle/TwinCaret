@@ -73,7 +73,7 @@ test('three browsers share a document, cursors, selections and concurrent offlin
   assert.equal(new URL(url).origin, site)
   await Promise.all([a.open(url), b.open(url)])
   await until(async () => (await a.text()) === 'word' && (await b.text()) === 'word')
-  await owner.context.close()
+  await owner.page.locator('h1').click()
 
   await a.editor.press('ControlOrMeta+a')
   await until(async () => (await b.page.locator('.cm-ySelection').allTextContents()).join('') === 'word', 'remote selection')
@@ -98,6 +98,8 @@ test('three browsers share a document, cursors, selections and concurrent offlin
   a.release()
   b.release()
   await until(async () => (await a.text()) === (await b.text()) && /^(AB|BA)word$/.test(await a.text()), 'simultaneous inserts')
+  await until(async () => (await owner.text()) === (await a.text()), 'creator sees both insertions')
+  await owner.context.close()
 
   await a.disconnect()
   await a.type('offline')
@@ -108,6 +110,10 @@ test('three browsers share a document, cursors, selections and concurrent offlin
     const text = await a.text()
     return text === await b.text() && text.includes('offline') && text.includes('online')
   }, 'offline merge')
+  for (const user of [a, b]) {
+    await user.editor.focus()
+    await until(async () => await user.page.locator('.cm-ySelectionCaret').count() === 1, 'remote cursor after reconnect')
+  }
 
   await a.disconnect()
   await a.type('discard-on-reload')

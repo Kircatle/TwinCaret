@@ -29,5 +29,6 @@ jobs:
           path=$(curl -fsS -X POST http://localhost:8080/api/sessions | jq -r .path)
           docker compose exec -T redis redis-cli SET probe smoke
           docker compose restart redis
+          for attempt in $(seq 1 30); do docker compose exec -T redis redis-cli PING | grep -qx PONG && break; sleep 1; done
           test "$(docker compose exec -T redis redis-cli EXISTS probe)" = 0
           curl -fsS "http://localhost:8080$path"
