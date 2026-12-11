@@ -48,6 +48,12 @@ test('Yjs ↔ Yrs merges offline Unicode inserts and deletes exactly once across
   await isolated.ready
   assert.equal(textOf(isolated), '')
   await Promise.all([isolated.close(), first.close(), second.close(), third.close()])
+  await app.stopApp()
+  await app.startApp()
+  const restored = new Peer(app.base, path)
+  await restored.ready
+  assert.equal(textOf(restored), textOf(first))
+  await restored.close()
 })
 
 test('idle sockets keep the session alive and last leave starts a fresh full TTL', async t => {

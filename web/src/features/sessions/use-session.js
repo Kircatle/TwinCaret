@@ -1,18 +1,31 @@
 import { useEffect, useState } from 'preact/hooks'
-
+import { Connection } from '../collaboration/connection.js'
 import { Replica } from '../collaboration/replica.js'
 
 export function useSession() {
   const [status, setStatus] = useState('connecting')
-  const [replica, setReplica] = useState(null)
+  const [replicaForEditor, setReplicaForEditor] = useState(null)
+
   useEffect(() => {
-    const local = new Replica()
-    const url = new URL('/api/sessions/' + location.pathname.split('/')[2] + '/ws', location.href)
-    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const socket = new WebSocket(url)
-    socket.onmessage = () => { setStatus('online'); setReplica(local) }
-    socket.onclose = event => setStatus(event.code === 4404 ? 'expired' : 'offline')
-    return () => { socket.close(); local.destroy() }
+    const replica = new Replica()
+    const connection = new Connection(replica, next => {
+      setStatus(next)
+      if (next === 'expired') setReplicaForEditor(null)
+      if (next === 'online') setReplicaForEditor(replica)
+    })
+    const reconnect = () => connection.connect(location.pathname)
+    const pause = () => connection.stop()
+    reconnect()
+    window.addEventListener('pagehide', pause)
+    const restore = event => { if (event.persisted) reconnect() }
+    window.addEventListener('pageshow', restore)
+    return () => {
+      window.removeEventListener('pagehide', pause)
+      window.removeEventListener('pageshow', restore)
+      connection.destroy()
+      replica.destroy()
+    }
   }, [])
-  return { status, replica }
+
+  return { status, replica: replicaForEditor }
 }

@@ -66,6 +66,10 @@ impl Room {
                 completes_sync,
             } => {
                 room.document.apply(update)?;
+                let snapshot = room.document.snapshot();
+                if let Err(error) = self.store.save(&self.id, &snapshot).await {
+                    return Err(invalidate(&mut state, error));
+                }
                 room.broadcast(peer, Frame::update(update));
                 Ok(completes_sync.then(Frame::ready))
             }
