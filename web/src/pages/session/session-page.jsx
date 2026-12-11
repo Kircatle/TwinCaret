@@ -34,6 +34,7 @@ export function SessionPage() {
     {manualLink && status !== 'expired' && <label class="notice">Ссылка на сессию <input readOnly value={location.href} onFocus={event => event.target.select()}/></label>}
     <main class="room">
       <div class="toolbar"><h1>Код сессии</h1><div class={'status ' + status} role="status"><i/>{statusLabels[status]}</div></div>
+      {replica && (status === 'offline' || status === 'connecting') && <p class="notice">Можно продолжать писать. Пока связь восстанавливается, новые правки хранятся в этой вкладке.</p>}
       {status === 'expired' && <a href="/">Создать сессию</a>}
       {replica && <CodeEditor replica={replica} />}
       {!replica && status !== 'expired' && <p class="notice">Ожидаем документ…</p>}
