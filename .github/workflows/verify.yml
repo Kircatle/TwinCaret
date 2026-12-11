@@ -4,6 +4,11 @@ permissions:
   contents: read
 jobs:
   test:
+    name: Check ${{ matrix.mode }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [upgrade, keymap, transactions]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -17,12 +22,21 @@ jobs:
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq
           sudo apt-get install -y redis-server
           cargo build -p twincaret
+          cd web
+          npm pkg set 'dependencies.@codemirror/state=6.6.0' 'dependencies.@codemirror/view=6.41.0'
+          if [ "${{ matrix.mode }}" = upgrade ]; then
+            sed -i "/import { standardKeymap }/d; s/\[\.\.\.yUndoManagerKeymap, \.\.\.standardKeymap\]/yUndoManagerKeymap/" src/features/editor/code-editor.jsx
+          fi
+          if [ "${{ matrix.mode }}" != transactions ]; then
+            sed -i '/\/\/ input handler begins/,/\/\/ input handler ends/d' src/features/editor/code-editor.jsx
+          fi
+          cd ..
           npm --prefix web install --no-audit --no-fund
           npm --prefix web run build
       - run: |
           cd web
           failures=0
-          for attempt in $(seq 1 16); do
+          for attempt in $(seq 1 20); do
             echo "Attempt $attempt"
             node --test --test-name-pattern='three browsers' tests/e2e/browser.test.js || failures=$((failures+1))
             if [ "$failures" = 3 ]; then exit 1; fi
