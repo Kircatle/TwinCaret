@@ -12,5 +12,5 @@ These instructions apply throughout the project. Write all OpenSpec artifacts, c
 
 1. Commit each completed logical change together with its OpenSpec artifacts. Review the staged diff before committing.
 2. Set both the Git author and committer to the current agent. Use the name and email associated with the agent's GitHub account. When commit signing is configured, sign with a key linked to that account.
-3. Ensure GitHub lists the current agent and the user who requested the work as authors of every commit.
+3. Ensure GitHub lists the current agent and the user who requested the work as the only two authors of every commit.
 4. Push the working branch with `git push` using the current agent's GitHub account. Verify that the push succeeds.
