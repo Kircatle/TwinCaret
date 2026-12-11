@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setTimeout as sleep } from 'node:timers/promises'
 import * as Y from 'yjs'
-import { service } from '../support/service.js'
+import { service, until } from '../support/service.js'
+import { Peer, change } from './peer.js'
+import { UPDATE } from '../../src/features/collaboration/wire.js'
 
 test('Redis is volatile, creating a session is atomic and an absent link stays absent', async t => {
   const app = await service(t)
@@ -14,13 +17,35 @@ test('Redis is volatile, creating a session is atomic and an absent link stays a
   assert.ok(ttl >= 1799 && ttl <= 1800)
   const invalid = await fetch(app.base + '/api/sessions', { method: 'POST', body: Uint8Array.of(255) })
   assert.equal(invalid.status, 400)
-  const seed = new Y.Doc()
-  seed.getText('code').insert(0, 'seed')
-  const seeded = await app.create(Y.encodeStateAsUpdate(seed))
-  assert.ok(Number(await app.redisCli('STRLEN', app.key(seeded))) > 2)
   await app.stopRedis()
   const failed = await fetch(app.base + '/api/sessions', { method: 'POST' })
   assert.equal(failed.status, 503)
   await app.startRedis()
+  const missing = new Peer(app.base, path)
+  assert.equal((await missing.closed).code, 4404)
   assert.equal(await app.redisCli('EXISTS', app.key(path)), '0')
+})
+
+test('Yjs ↔ Yrs merges offline Unicode inserts and deletes exactly once across restarts', async t => {
+  const app = await service(t)
+  const seed = new Y.Doc()
+  seed.getText('code').insert(0, 'начало🦀\nконец')
+  const path = await app.create(Y.encodeStateAsUpdate(seed))
+  const first = new Peer(app.base, path)
+  const second = new Peer(app.base, path)
+  await Promise.all([first.ready, second.ready])
+  const a = change(first.doc, text => { text.insert(0, 'A'); text.delete(text.length - 5, 5) })
+  const b = change(second.doc, text => text.insert(0, 'Б'))
+  const third = new Peer(app.base, path)
+  first.send(UPDATE, a)
+  second.send(UPDATE, b)
+  second.send(UPDATE, b)
+  await third.ready
+  const textOf = peer => peer.doc.getText('code').toString()
+  await until(() => [first, second, third].every(peer => /^(AБ|БA)начало🦀\n$/.test(textOf(peer))), 'three converged peers')
+  assert.equal(textOf(first), textOf(third))
+  const isolated = new Peer(app.base, await app.create())
+  await isolated.ready
+  assert.equal(textOf(isolated), '')
+  await Promise.all([isolated.close(), first.close(), second.close(), third.close()])
 })

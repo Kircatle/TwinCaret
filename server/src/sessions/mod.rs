@@ -1,9 +1,13 @@
+mod active;
 mod registry;
+mod room;
 mod store;
 
 use crate::collaboration::InvalidPayload;
 
+pub(crate) use active::{Event, Subscription};
 pub(crate) use registry::Sessions;
+pub(crate) use room::Room;
 pub(crate) use store::SessionStore;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
